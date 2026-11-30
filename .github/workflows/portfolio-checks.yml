@@ -43,6 +43,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Check public edge result classification
+        run: python3 -m unittest discover -s .github/scripts -p test_check_public.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
