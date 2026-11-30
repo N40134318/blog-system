@@ -25,7 +25,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
           <button type="button" aria-controls="mobile-navigation" :aria-expanded="menuOpen" class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-gray-200 px-2 text-sm lg:hidden" @click="menuOpen = !menuOpen">{{ menuOpen ? '收起' : '菜单' }}</button>
         </div>
       </div>
-      <nav v-if="menuOpen" id="mobile-navigation" aria-label="手机导航" class="mx-auto grid max-h-[70dvh] max-w-6xl grid-cols-2 gap-1 overflow-y-auto border-t border-gray-100 p-3 lg:hidden"><NuxtLink v-for="item in navigation" :key="item.to" :to="item.to" class="flex min-h-11 items-center rounded-lg px-4 text-sm hover:bg-gray-100">{{ item.label }}</NuxtLink><NuxtLink v-if="!loggedIn" to="/register" class="flex min-h-11 items-center rounded-lg px-4 text-sm">注册</NuxtLink></nav>
+      <nav v-if="menuOpen" id="mobile-navigation" aria-label="手机导航" class="mx-auto grid max-h-[70dvh] max-w-6xl grid-cols-2 gap-1 overflow-y-auto border-t border-gray-100 p-3 lg:hidden"><NuxtLink v-for="item in navigation" :key="item.to" :to="item.to" class="flex min-h-11 items-center rounded-lg px-4 text-sm hover:bg-gray-100" @click="menuOpen = false">{{ item.label }}</NuxtLink><NuxtLink v-if="!loggedIn" to="/register" class="flex min-h-11 items-center rounded-lg px-4 text-sm" @click="menuOpen = false">注册</NuxtLink></nav>
     </header>
     <main id="main-content" class="min-w-0"><slot /></main>
     <footer class="mt-12 border-t border-gray-200 px-4 py-6 text-center text-sm text-gray-500">技术文章与项目实践 · Rainstorm Blog</footer>

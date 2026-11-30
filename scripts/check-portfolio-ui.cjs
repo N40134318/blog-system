@@ -43,7 +43,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
       if (width < 1024) {
         await page.getByRole('button', { name: '菜单', exact: true }).click();
         await page.locator('#mobile-navigation').getByRole('link', { name: '作品集', exact: true }).click();
-        await page.waitForURL('**/projects'); assert.equal(await page.locator('#mobile-navigation').count(), 0);
+        await page.waitForURL('**/projects'); await page.locator('#mobile-navigation').waitFor({ state: 'detached' });
       }
       await context.addInitScript(() => { localStorage.setItem('accessToken', 'synthetic-browser-token'); localStorage.setItem('role', 'admin'); });
       for (const path of ['/dashboard/projects', '/create-post?type=project', '/edit-post/9001']) {
