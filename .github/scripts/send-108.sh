@@ -17,7 +17,14 @@ if [ ! -s "$work/known_hosts" ]; then
   echo 'No scanned VPS host key matched the configured fingerprint.' >&2
   exit 1
 fi
+python3 - <<'PY' > "$work/request.json"
+import json, os
+request = {'sha': os.environ['GITHUB_SHA'], 'token': os.environ['GHCR_TOKEN']}
+for service in ('frontend', 'backend'):
+    request[service] = os.environ[service.upper() + '_DIGEST']
+print(json.dumps(request))
+PY
 ssh -i "$work/key" -p "$VPS_PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
   -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" \
   -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
-  "$VPS_USER@$VPS_HOST" '/usr/local/sbin/blog108-relay deploy' < bundle.tar
+  "$VPS_USER@$VPS_HOST" '/usr/local/sbin/blog108-relay deploy-registry' < "$work/request.json"

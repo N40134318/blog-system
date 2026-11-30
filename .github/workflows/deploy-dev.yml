@@ -13,33 +13,59 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy-dev:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      frontend: ${{ steps.digests.outputs.frontend }}
+      backend: ${{ steps.digests.outputs.backend }}
     steps:
       - uses: actions/checkout@v4
       - name: Build application images on GitHub
         run: |
-          docker build -f frontend/Dockerfile.108 -t "blog108-frontend-ci:$GITHUB_SHA" frontend
-          docker build -f backend/Dockerfile.108 -t "blog108-backend-ci:$GITHUB_SHA" backend
-      - name: Package versioned images
+          docker build --label "org.opencontainers.image.source=https://github.com/N40134318/blog-system" --label "org.opencontainers.image.revision=$GITHUB_SHA" -f frontend/Dockerfile.108 -t "ghcr.io/n40134318/blog-system-frontend:$GITHUB_SHA" frontend
+          docker build --label "org.opencontainers.image.source=https://github.com/N40134318/blog-system" --label "org.opencontainers.image.revision=$GITHUB_SHA" -f backend/Dockerfile.108 -t "ghcr.io/n40134318/blog-system-backend:$GITHUB_SHA" backend
+      - name: Publish versioned layers to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          docker save "blog108-frontend-ci:$GITHUB_SHA" "blog108-backend-ci:$GITHUB_SHA" | xz -T2 -6 > images.tar.xz
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "ghcr.io/n40134318/blog-system-frontend:$GITHUB_SHA"
+          docker push "ghcr.io/n40134318/blog-system-backend:$GITHUB_SHA"
+      - name: Record immutable image digests
+        id: digests
+        run: |
           python3 - <<'PY'
-          import hashlib, json, os
-          with open('images.tar.xz', 'rb') as f:
-              digest = hashlib.file_digest(f, 'sha256').hexdigest()
-          with open('manifest.json', 'w') as f:
-              json.dump({'sha': os.environ['GITHUB_SHA'], 'images_file': 'images.tar.xz', 'images_sha256': digest}, f)
+          import json, os, subprocess
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              for service in ('frontend', 'backend'):
+                  repo = f'ghcr.io/n40134318/blog-system-{service}'
+                  image = json.loads(subprocess.check_output(['docker', 'image', 'inspect', f"{repo}:{os.environ['GITHUB_SHA']}"]))[0]
+                  ref = next(value for value in image['RepoDigests'] if value.startswith(repo + '@'))
+                  print(f"{service}={ref.split('@')[1]}", file=output)
           PY
-          tar -cf bundle.tar manifest.json images.tar.xz
-      - name: Deploy to 108 through existing VPS
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to 108 with digest-pinned layer pulls
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_FINGERPRINT: ${{ secrets.VPS_FINGERPRINT }}
           DEPLOY_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FRONTEND_DIGEST: ${{ needs.build.outputs.frontend }}
+          BACKEND_DIGEST: ${{ needs.build.outputs.backend }}
         run: bash .github/scripts/send-108.sh
       - name: Verify public website
         run: |
