@@ -159,17 +159,17 @@ const secondaryCta = computed(() => {
 
             <div class="mt-8 flex flex-wrap gap-4">
               <NuxtLink
-                to="/create-post"
+                to="/posts"
                 class="rounded-xl bg-gray-900 px-6 py-3 text-white hover:bg-gray-800 transition"
               >
-                开始写作
+                浏览文章
               </NuxtLink>
 
               <NuxtLink
-                :to="secondaryCta.to"
+                to="/projects"
                 class="rounded-xl border border-gray-300 bg-white px-6 py-3 text-gray-700 hover:bg-gray-50 transition"
               >
-                {{ secondaryCta.text }}
+                查看作品集
               </NuxtLink>
             </div>
 
@@ -222,6 +222,8 @@ const secondaryCta = computed(() => {
         </div>
       </div>
     </section>
+
+    <FeaturedProjects />
 
     <!-- 最新文章 -->
     <section class="max-w-6xl mx-auto px-4 py-14">

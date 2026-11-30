@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { emptyProjectFields, type ProjectFields as ProjectFieldValues } from '~/types/project'
+
 import { computed, watch, onBeforeUnmount, nextTick } from 'vue'
 import { renderMarkdown, renderMermaid } from '~/composables/useMarkdown'
 
@@ -8,6 +10,16 @@ definePageMeta({
 
 const route = useRoute()
 const api = useApi()
+const auth = useAuth()
+const contentType = ref<'article' | 'project'>('article')
+const projectFields = ref<ProjectFieldValues>(emptyProjectFields())
+const relatedProjectSlug = ref('')
+const isProject = computed(() => contentType.value === 'project')
+const applyProjectTemplate = (nextTitle: string, body: string) => {
+  if (!title.value.trim()) title.value = nextTitle
+  if (!content.value.trim()) content.value = body
+}
+
 
 const uploadingBodyImage = ref(false)
 const bodyImageMessage = ref('')
@@ -179,6 +191,13 @@ type PostDetail = {
   createdAt: number | null
   updatedAt: number | null
   viewCount?: number | null
+  contentType?: string
+  projectSlug?: string
+  projectStage?: string
+  repoUrl?: string
+  demoUrl?: string
+  evidenceUrl?: string
+  relatedProjectSlug?: string
   weight?: number | null
 }
 
@@ -217,6 +236,9 @@ const buildSnapshot = () => {
     tags: tags.value.trim(),
     coverImage: coverImage.value.trim(),
     status: status.value,
+    contentType: contentType.value,
+    ...projectFields.value,
+    relatedProjectSlug: relatedProjectSlug.value,
     weight: Number(weight.value || 0)
   })
 }
@@ -225,6 +247,8 @@ const hasUnsavedChanges = computed(() => {
   if (loading.value) return false
   return buildSnapshot() !== initialSnapshot.value
 })
+
+watch([projectFields, relatedProjectSlug], () => { triggerAutoSave() }, { deep: true })
 
 onBeforeRouteLeave(() => {
   if (!hasUnsavedChanges.value) {
@@ -260,6 +284,9 @@ const loadPost = async () => {
   try {
     const data = await api<PostDetail>(`/api/posts/${route.params.id}`)
 
+    contentType.value = data.contentType === 'project' ? 'project' : 'article'
+    projectFields.value = { projectSlug: data.projectSlug || '', projectStage: data.projectStage || 'planning', repoUrl: data.repoUrl || '', demoUrl: data.demoUrl || '', evidenceUrl: data.evidenceUrl || '' }
+    relatedProjectSlug.value = data.relatedProjectSlug || ''
     title.value = data.title || ''
     content.value = data.content || ''
     category.value = data.category || ''
@@ -385,7 +412,10 @@ const submit = async (nextStatus: 'draft' | 'published') => {
         tags: tags.value,
         coverImage: coverImage.value,
         status: nextStatus,
-        weight: Number(weight.value || 0)
+        contentType: contentType.value,
+    ...projectFields.value,
+    relatedProjectSlug: relatedProjectSlug.value,
+    weight: Number(weight.value || 0)
       }
     })
 
@@ -395,7 +425,7 @@ const submit = async (nextStatus: 'draft' | 'published') => {
     initialSnapshot.value = buildSnapshot()
 
     if (nextStatus === 'published') {
-      await navigateTo(`/posts/${data.id}`)
+      await navigateTo(isProject.value ? `/projects/${projectFields.value.projectSlug}` : `/posts/${data.id}`)
       return
     }
 
@@ -410,6 +440,7 @@ const submit = async (nextStatus: 'draft' | 'published') => {
 }
 
 const triggerAutoSave = () => {
+  if (status.value === "published") return
   if (loading.value) return
   if (savingAction.value !== '' || uploading.value || uploadingBodyImage.value) return
   if (!hasUnsavedChanges.value) return
@@ -432,12 +463,15 @@ const triggerAutoSave = () => {
         category: category.value,
         tags: tags.value,
         coverImage: coverImage.value,
-        status: 'draft',
-        weight: Number(weight.value || 0)
+        status: status.value,
+        contentType: contentType.value,
+    ...projectFields.value,
+    relatedProjectSlug: relatedProjectSlug.value,
+    weight: Number(weight.value || 0)
         }
       })
 
-      status.value = 'draft'
+      status.value = data.status === 'published' ? 'published' : 'draft'
       createdAt.value = data.createdAt || createdAt.value
       updatedAt.value = data.updatedAt || updatedAt.value
       initialSnapshot.value = buildSnapshot()
@@ -588,6 +622,14 @@ watch(
         </div>
 
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8 space-y-6">
+        <div v-if="auth.role.value === 'admin'" class="flex flex-wrap items-center gap-3 rounded-xl bg-gray-50 p-3">
+          <span class="text-sm font-medium">内容类型</span>
+          <span>{{ isProject ? "项目介绍" : "技术文章" }}</span>
+        </div>
+        <ProjectFields v-if="isProject" v-model="projectFields" locked @template="applyProjectTemplate" />
+        <label v-else class="block text-sm font-medium text-gray-700">关联项目（可选）
+          <input v-model="relatedProjectSlug" class="portfolio-input mt-2" placeholder="已发布项目的地址名称，例如 ops-console" maxlength="100" />
+        </label>
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-2">文章标题</label>
             <input

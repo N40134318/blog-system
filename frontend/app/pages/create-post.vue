@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { emptyProjectFields, type ProjectFields as ProjectFieldValues } from '~/types/project'
+
 import { computed, nextTick, watch } from 'vue'
 import { renderMarkdown, renderMermaid } from '~/composables/useMarkdown'
 
@@ -24,6 +26,18 @@ const selectedBodyImageFile = ref<File | null>(null)
 const selectedBodyImageFileName = ref('')
 
 const api = useApi()
+const auth = useAuth()
+const contentType = ref<'article' | 'project'>('article')
+const projectFields = ref<ProjectFieldValues>(emptyProjectFields())
+const relatedProjectSlug = ref('')
+const isProject = computed(() => contentType.value === 'project')
+const applyProjectTemplate = (nextTitle: string, body: string) => {
+  if (!title.value.trim()) title.value = nextTitle
+  if (!content.value.trim()) content.value = body
+}
+const route = useRoute()
+contentType.value = route.query.type === 'project' ? 'project' : 'article'
+
 
 const editorRef = ref<HTMLTextAreaElement | null>(null)
 const previewRef = ref<HTMLDivElement | null>(null)
@@ -298,7 +312,10 @@ const submit = async (status: 'draft' | 'published') => {
         category: category.value,
         tags: tags.value,
         coverImage: coverImage.value,
-        status
+        status,
+        contentType: contentType.value,
+        ...projectFields.value,
+        relatedProjectSlug: relatedProjectSlug.value
       }
     })
 
@@ -312,7 +329,7 @@ const submit = async (status: 'draft' | 'published') => {
       return
     }
 
-    await navigateTo(`/posts/${data.id}`)
+    await navigateTo(isProject.value ? `/projects/${projectFields.value.projectSlug}` : `/posts/${data.id}`)
   } catch (error: any) {
     errorMessage.value =
       error?.message || (status === 'draft' ? '保存草稿失败' : '发布失败')
@@ -333,7 +350,7 @@ const submit = async (status: 'draft' | 'published') => {
             </div>
 
             <h1 class="mt-4 text-3xl md:text-4xl font-bold text-gray-900">
-              发布文章
+              {{ isProject ? "新建项目" : "发布文章" }}
             </h1>
 
             <p class="mt-3 max-w-2xl text-gray-600 leading-7">
@@ -367,6 +384,14 @@ const submit = async (status: 'draft' | 'published') => {
       </div>
 
       <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8 space-y-6">
+        <div v-if="auth.role.value === 'admin'" class="flex flex-wrap items-center gap-3 rounded-xl bg-gray-50 p-3">
+          <span class="text-sm font-medium">内容类型</span>
+          <select v-model="contentType" aria-label="内容类型" class="portfolio-input !w-auto"><option value="article">技术文章</option><option value="project">项目介绍</option></select>
+        </div>
+        <ProjectFields v-if="isProject" v-model="projectFields"  @template="applyProjectTemplate" />
+        <label v-else class="block text-sm font-medium text-gray-700">关联项目（可选）
+          <input v-model="relatedProjectSlug" class="portfolio-input mt-2" placeholder="已发布项目的地址名称，例如 ops-console" maxlength="100" />
+        </label>
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">文章标题</label>
           <input

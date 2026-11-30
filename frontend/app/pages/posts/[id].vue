@@ -7,6 +7,9 @@ const api = useApi()
 const auth = useAuth()
 
 type PostDetail = {
+  contentType?: string
+  projectSlug?: string
+  relatedProjectSlug?: string
   id: number
   title: string
   summary: string | null
@@ -207,6 +210,7 @@ const loadPost = async () => {
 
   try {
     const data = await api<PostDetail>(`/api/posts/${route.params.id}`)
+    if (data.contentType === "project" && data.status === "published" && data.projectSlug) { await navigateTo(`/projects/${data.projectSlug}`, { replace: true }); return }
     post.value = data
   } catch (error: any) {
     errorMessage.value = error?.message || '加载文章失败'
@@ -349,6 +353,7 @@ onBeforeUnmount(() => {
         class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_260px] gap-6 items-start"
       >
         <div class="space-y-6 min-w-0">
+          <NuxtLink v-if="post.relatedProjectSlug" :to="`/projects/${post.relatedProjectSlug}`" class="mb-4 inline-flex min-h-11 items-center text-sm text-blue-700">所属项目 → {{ post.relatedProjectSlug }}</NuxtLink>
           <article class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
             <div v-if="post.coverImage" class="bg-gray-100">
               <img

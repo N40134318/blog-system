@@ -26,6 +26,28 @@ public class CreatePostRequest {
 
     private Integer weight;
 
+    @Size(max = 100)
+    private String relatedProjectSlug;
+
+    @Size(max = 16)
+    private String contentType;
+
+    @Size(max = 100)
+    private String projectSlug;
+
+    @Size(max = 24)
+    private String projectStage;
+
+    @Size(max = 500)
+    private String repoUrl;
+
+    @Size(max = 500)
+    private String demoUrl;
+
+    @Size(max = 500)
+    private String evidenceUrl;
+
+
     public CreatePostRequest() {
     }
 
@@ -84,4 +106,24 @@ public class CreatePostRequest {
     public void setWeight(Integer weight) {
         this.weight = weight;
     }
+
+    public String getContentType() { return contentType; }
+    public void setContentType(String value) { this.contentType = value; }
+
+    public String getProjectSlug() { return projectSlug; }
+    public void setProjectSlug(String value) { this.projectSlug = value; }
+
+    public String getProjectStage() { return projectStage; }
+    public void setProjectStage(String value) { this.projectStage = value; }
+
+    public String getRepoUrl() { return repoUrl; }
+    public void setRepoUrl(String value) { this.repoUrl = value; }
+
+    public String getDemoUrl() { return demoUrl; }
+    public void setDemoUrl(String value) { this.demoUrl = value; }
+
+    public String getEvidenceUrl() { return evidenceUrl; }
+    public void setEvidenceUrl(String value) { this.evidenceUrl = value; }
+    public String getRelatedProjectSlug() { return relatedProjectSlug; }
+    public void setRelatedProjectSlug(String value) { relatedProjectSlug = value; }
 }

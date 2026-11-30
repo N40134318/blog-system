@@ -1,0 +1,60 @@
+const http = require('node:http');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const { chromium } = require(process.env.BLOG_PLAYWRIGHT_PATH || 'playwright');
+const project = { id: 9001, title: '作品集布局测试项目', summary: '用于隔离浏览器验收的虚构项目，不包含真实工程资料。', contentType: 'project', projectSlug: 'layout-test', projectStage: 'active', tags: 'Nuxt,Java,测试', coverImage: null, updatedAt: Date.now(), status: 'published', weight: 0, repoUrl: 'https://github.com/example/repo', demoUrl: null, evidenceUrl: null,
+  content: '## 项目背景\n\n用于检查手机布局。\n\n## 个人贡献\n\n这是测试内容。\n\n| 指标 | 说明 |\n| --- | --- |\n| 延迟 | 示例数据 |\n\n```javascript\nconst longLine = "' + 'x'.repeat(240) + '";\n```\n\n```mermaid\nflowchart LR\n A[客户端] --> B[公开服务]\n```\n\n```mermaid\ninvalid %% fixture\n```' };
+const response = data => ({ code: 200, message: 'success', data });
+const fixtureServer = http.createServer((req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  const path = new URL(req.url, 'http://localhost').pathname;
+  if (path === '/api/projects/layout-test') return res.end(JSON.stringify(response(project)));
+  if (path === '/api/projects') return res.end(JSON.stringify(response({ list: [project], totalPages: 1, totalElements: 1 })));
+  if (path === '/api/auth/me') return res.end(JSON.stringify(response({ username: 'fixture-admin', role: 'admin' })));
+  if (path === '/api/posts/9001') return res.end(JSON.stringify(response(project)));
+  if (path.endsWith('/comments')) return res.end(JSON.stringify(response([])));
+  if (path === '/api/posts/hot' || path === '/api/posts') return res.end(JSON.stringify(response({ list: [], totalPages: 0, totalElements: 0, size: 6, page: 0 })));
+  if (path === '/api/admin/posts') return res.end(JSON.stringify(response({ list: [project], totalPages: 1, totalElements: 1 })));
+  res.statusCode = 404; res.end(JSON.stringify({ code: 404, message: 'fixture not found', data: null }));
+});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+(async () => {
+  await new Promise(resolve => fixtureServer.listen(4300, '127.0.0.1', resolve));
+  const preview = spawn(process.execPath, ['frontend/.output/server/index.mjs'], { env: { ...process.env, PORT: '3100', HOST: '127.0.0.1' }, stdio: 'inherit' });
+  let browser;
+  try {
+    for (let i = 0; i < 60; i++) { try { if ((await fetch('http://127.0.0.1:3100/projects')).ok) break; } catch {} await wait(500); }
+    const html = await (await fetch('http://127.0.0.1:3100/projects/layout-test')).text();
+    assert(html.includes('用于检查手机布局'), 'Project body must be in SSR HTML');
+    fs.mkdirSync('artifacts/portfolio-ui', { recursive: true });
+    browser = await chromium.launch({ headless: true });
+    const errors = [];
+    for (const width of [320, 390, 768, 1440]) {
+      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
+      for (const path of ['/', '/projects', '/projects/layout-test', '/about', '/posts']) {
+        const result = await page.goto('http://127.0.0.1:3100' + path); assert(result.status() < 400, path);
+        await page.waitForTimeout(600);
+        if (path === '/projects/layout-test') { await page.waitForSelector('.mermaid svg'); await page.waitForSelector('.mermaid-fallback'); }
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${path} overflows at ${width}`);
+        await page.screenshot({ path: `artifacts/portfolio-ui/${width}-${path === '/' ? 'home' : path.replaceAll('/', '-')}.png`, fullPage: true });
+      }
+      if (width < 1024) {
+        await page.getByRole('button', { name: '菜单', exact: true }).click();
+        await page.locator('#mobile-navigation').getByRole('link', { name: '作品集', exact: true }).click();
+        await page.waitForURL('**/projects'); assert.equal(await page.locator('#mobile-navigation').count(), 0);
+      }
+      await context.addInitScript(() => { localStorage.setItem('accessToken', 'synthetic-browser-token'); localStorage.setItem('role', 'admin'); });
+      for (const path of ['/dashboard/projects', '/create-post?type=project', '/edit-post/9001']) {
+        await page.goto('http://127.0.0.1:3100' + path); await page.waitForTimeout(600);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${path} overflows at ${width}`);
+        if (path.includes('create-post')) { await page.getByLabel('项目模板', { exact: true }).selectOption('ops-console'); await page.getByLabel('项目地址名称', { exact: true }).waitFor(); assert.equal(await page.getByLabel('项目地址名称', { exact: true }).inputValue(), 'ops-console'); }
+        await page.screenshot({ path: `artifacts/portfolio-ui/${width}-${path.split('?')[0].replaceAll('/', '-')}.png`, fullPage: true });
+      }
+      await context.close();
+    }
+    assert.deepEqual(errors, [], 'No uncaught browser errors');
+    console.log('SSR, Mermaid success/fallback, mobile navigation, project templates and 8 routes passed at 320/390/768/1440px.');
+  } finally { if (browser) await browser.close(); preview.kill(); fixtureServer.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; fixtureServer.close(); });

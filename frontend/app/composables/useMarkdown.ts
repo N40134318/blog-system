@@ -2,7 +2,7 @@
 import MarkdownIt from 'markdown-it'
 // @ts-ignore
 import hljs from 'highlight.js'
-import mermaid from 'mermaid'
+
 
 /* ---------------- 工具函数 ---------------- */
 
@@ -34,11 +34,6 @@ const buildLineNumbers = (str: string) => {
 }
 
 /* ---------------- Mermaid 初始化 ---------------- */
-
-mermaid.initialize({
-	startOnLoad: false,
-	theme: 'default'
-})
 
 let mermaidId = 0
 
@@ -103,6 +98,8 @@ const md = new MarkdownIt(markdownOptions)
 /* ---------------- 标题锚点 ---------------- */
 
 const renderer = (md as any).renderer
+renderer.rules.fence = (tokens: any[], idx: number) => markdownOptions.highlight(tokens[idx].content, tokens[idx].info.trim().split(/\s+/)[0])
+
 
 const defaultHeadingOpen =
 	renderer.rules.heading_open ||
@@ -134,10 +131,21 @@ export const renderMarkdown = (content: string) => {
 
 /* ---------------- Mermaid 执行函数（关键） ---------------- */
 
-export const renderMermaid = async () => {
-	await mermaid.run({
-		querySelector: '.mermaid'
-	})
+let mermaidReady: Promise<any> | null = null
+export const renderMermaid = async (root?: HTMLElement) => {
+  if (import.meta.server) return
+  const nodes = Array.from((root || document).querySelectorAll<HTMLElement>('.mermaid:not([data-processed])'))
+  if (!nodes.length) return
+  if (!mermaidReady) mermaidReady = import('mermaid').then(({ default: mermaid }) => {
+    mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict', suppressErrorRendering: true })
+    return mermaid
+  })
+  const mermaid = await mermaidReady
+  for (const node of nodes) {
+    const original = node.textContent || ''
+    try { await mermaid.run({ nodes: [node] }) }
+    catch { node.className = 'mermaid-fallback'; node.textContent = original }
+  }
 }
 
 /* ---------------- TOC ---------------- */

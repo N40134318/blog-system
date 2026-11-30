@@ -5,6 +5,10 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import space.rainstorm.blogbackend.util.ProjectContent;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -83,6 +87,7 @@ public class PostController {
         if (post == null || isUnauthorized(auth)) {
             return false;
         }
+        if ("project".equals(post.getContentType())) return isAdmin(auth);
         if (isAdmin(auth)) {
             return true;
         }
@@ -188,10 +193,11 @@ public class PostController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size,
             @RequestParam(defaultValue = "") String keyword,
-            @RequestParam(defaultValue = "latest") String sort) {
+            @RequestParam(defaultValue = "latest") String sort,
+            @RequestParam(defaultValue = "") String project) {
         String safeKeyword = keyword == null ? "" : keyword.trim();
         String safeSort = "hot".equalsIgnoreCase(sort) ? "hot" : "latest";
-        String cacheKey = "post:list:" + safeSort + ":" + page + ":" + size + ":" + safeKeyword;
+        String cacheKey = "post:list:article:" + project + ":" + safeSort + ":" + page + ":" + size + ":" + safeKeyword;
 
         Object cached = cacheService.get(cacheKey);
         if (cached instanceof Map) {
@@ -207,17 +213,9 @@ public class PostController {
                         Sort.Order.desc("weight"),
                         Sort.Order.desc("id"));
 
-        PageRequest pageable = PageRequest.of(page, size, pageSort);
+        PageRequest pageable = PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 100)), pageSort);
 
-        Page<Post> result;
-        if (safeKeyword.isBlank()) {
-            result = postRepository.findByStatus("published", pageable);
-        } else {
-            result = postRepository.findByStatusAndTitleContainingOrStatusAndContentContaining(
-                    "published", safeKeyword,
-                    "published", safeKeyword,
-                    pageable);
-        }
+        Page<Post> result = postRepository.findAll(contentQuery("article", "published", safeKeyword).and((r, q, cb) -> project.isBlank() ? cb.conjunction() : cb.equal(r.get("relatedProjectSlug"), project)), pageable);
 
         Map<String, Object> data = Map.of(
                 "list", result.getContent(),
@@ -235,7 +233,7 @@ public class PostController {
             @RequestParam(defaultValue = "6") int size) {
         int safeSize = Math.max(1, Math.min(size, 20));
         PageRequest pageable = PageRequest.of(0, safeSize);
-        Page<Post> result = postRepository.findByStatusOrderByWeightDescViewCountDescIdDesc("published", pageable);
+        Page<Post> result = postRepository.findAll(contentQuery("article", "published", ""), PageRequest.of(0, safeSize, Sort.by(Sort.Order.desc("weight"), Sort.Order.desc("viewCount"), Sort.Order.desc("id"))));
         return ApiResponse.success(Map.of(
                 "list", result.getContent(),
                 "page", result.getNumber(),
@@ -249,23 +247,15 @@ public class PostController {
             @RequestHeader(value = "Authorization", required = false) String auth,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size,
-            @RequestParam(defaultValue = "") String keyword) {
+            @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(defaultValue = "article") String contentType) {
         if (isUnauthorized(auth)) {
             return new ApiResponse<>(401, "未登录", null);
         }
 
         String username = getCurrentUsername(auth);
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        Page<Post> result;
-
-        if (keyword == null || keyword.isBlank()) {
-            result = postRepository.findByAuthor(username, pageable);
-        } else {
-            result = postRepository.findByAuthorAndTitleContainingOrAuthorAndContentContaining(
-                    username, keyword,
-                    username, keyword,
-                    pageable);
-        }
+        Page<Post> result = postRepository.findAll(contentQuery(safeType(contentType), null, keyword) .and((r, q, cb) -> cb.equal(r.get("author"), username)), pageable);
 
         return ApiResponse.success(Map.of(
                 "list", result.getContent(),
@@ -280,7 +270,8 @@ public class PostController {
             @RequestHeader(value = "Authorization", required = false) String auth,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size,
-            @RequestParam(defaultValue = "") String keyword) {
+            @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(defaultValue = "article") String contentType) {
         if (isUnauthorized(auth)) {
             return new ApiResponse<>(401, "未登录", null);
         }
@@ -294,16 +285,7 @@ public class PostController {
                 Sort.by(
                         Sort.Order.desc("weight"),
                         Sort.Order.desc("id")));
-        Page<Post> result;
-
-        if (keyword == null || keyword.isBlank()) {
-            result = postRepository.findAll(pageable);
-        } else {
-            result = postRepository.findByTitleContainingOrContentContaining(
-                    keyword,
-                    keyword,
-                    pageable);
-        }
+        Page<Post> result = postRepository.findAll(contentQuery(safeType(contentType), null, keyword), pageable);
 
         return ApiResponse.success(Map.of(
                 "list", result.getContent(),
@@ -327,10 +309,10 @@ public class PostController {
                 0,
                 6,
                 Sort.by(Sort.Order.desc("weight"), Sort.Order.desc("id")));
-        Page<Post> recentPage = postRepository.findAll(pageable);
-        long totalPosts = postRepository.count();
-        long draftCount = postRepository.countByStatus("draft");
-        long publishedCount = postRepository.countByStatus("published");
+        Page<Post> recentPage = postRepository.findAll(contentQuery("article", null, ""), pageable);
+        long totalPosts = postRepository.countByContentType("article");
+        long draftCount = postRepository.countByContentTypeAndStatus("article", "draft");
+        long publishedCount = postRepository.countByContentTypeAndStatus("article", "published");
 
         return ApiResponse.success(Map.of(
                 "totalPosts", totalPosts,
@@ -389,6 +371,7 @@ public class PostController {
         long now = System.currentTimeMillis();
 
         Post post = new Post();
+        applyContentMetadata(post, request, auth);
         post.setTitle(request.getTitle().trim());
         post.setSummary(buildSummary(request.getContent()));
         post.setContent(request.getContent().trim());
@@ -426,6 +409,7 @@ public class PostController {
             return new ApiResponse<>(403, "无权限修改这篇文章", null);
         }
 
+        applyContentMetadata(post, request, auth);
         post.setTitle(request.getTitle().trim());
         post.setSummary(buildSummary(request.getContent()));
         post.setContent(request.getContent().trim());
@@ -525,6 +509,48 @@ public class PostController {
         clearPublicPostListCache();
 
         return ApiResponse.success("删除成功");
+    }
+
+    private String safeType(String value) {
+        if (!"article".equals(value) && !"project".equals(value)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "内容类型无效");
+        return value;
+    }
+
+    private Specification<Post> contentQuery(String type, String status, String keyword) {
+        return (root, query, cb) -> {
+            var predicate = cb.equal(root.get("contentType"), type);
+            if (status != null) predicate = cb.and(predicate, cb.equal(root.get("status"), status));
+            if (keyword != null && !keyword.isBlank()) {
+                var pattern = "%" + keyword.trim() + "%";
+                predicate = cb.and(predicate, cb.or(cb.like(root.get("title"), pattern), cb.like(root.get("content"), pattern)));
+            }
+            return predicate;
+        };
+    }
+
+    private void applyContentMetadata(Post post, CreatePostRequest request, String auth) {
+        String requested = request.getContentType();
+        String type = requested == null ? (post.getContentType() == null ? "article" : post.getContentType()) : safeType(requested);
+        if (post.getId() != null && !type.equals(post.getContentType())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "内容类型创建后不可切换");
+        if ("project".equals(type)) {
+            if (!isAdmin(auth)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅管理员可维护项目");
+            String slug = ProjectContent.slug(request.getProjectSlug());
+            boolean duplicate = post.getId() == null ? postRepository.existsByProjectSlug(slug) : postRepository.existsByProjectSlugAndIdNot(slug, post.getId());
+            if (duplicate) throw new ResponseStatusException(HttpStatus.CONFLICT, "项目地址已使用");
+            if (post.getId() != null && !slug.equals(post.getProjectSlug())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "项目地址创建后不可修改");
+            post.setProjectSlug(slug);
+            post.setProjectStage(ProjectContent.stage(request.getProjectStage()));
+            post.setRepoUrl(ProjectContent.publicUrl(request.getRepoUrl()));
+            post.setDemoUrl(ProjectContent.publicUrl(request.getDemoUrl()));
+            post.setEvidenceUrl(ProjectContent.publicUrl(request.getEvidenceUrl()));
+        }
+        if ("article".equals(type) && request.getRelatedProjectSlug() != null) {
+            String related = request.getRelatedProjectSlug().trim();
+            if (!related.isEmpty() && postRepository.findByProjectSlugAndContentTypeAndStatus(ProjectContent.slug(related), "project", "published").isEmpty())
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "关联项目不存在或尚未发布");
+            post.setRelatedProjectSlug(related.isEmpty() ? null : related);
+        }
+        post.setContentType(type);
     }
 
     private String buildSummary(String content) {

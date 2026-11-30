@@ -13,7 +13,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    uses: ./.github/workflows/portfolio-checks.yml
   build:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

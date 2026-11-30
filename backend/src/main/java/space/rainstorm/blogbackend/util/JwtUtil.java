@@ -7,11 +7,19 @@ import io.jsonwebtoken.security.Keys;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
+@Component
 public class JwtUtil {
 
-    private static final String SECRET = "rainstorm-blog-secret-key-123456789012345";
-    private static final SecretKey KEY = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+    private static volatile SecretKey KEY;
+
+    public JwtUtil(@Value("${jwt.secret}") String secret) {
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32)
+            throw new IllegalStateException("JWT_SECRET must be configured with at least 32 bytes");
+        KEY = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+    }
 
     private static final long ACCESS_EXPIRE_MILLIS = 1000L * 60 * 60 * 2;
     private static final long REFRESH_EXPIRE_MILLIS = 1000L * 60 * 60 * 24 * 7;

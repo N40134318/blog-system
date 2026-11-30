@@ -4,12 +4,20 @@ import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import space.rainstorm.blogbackend.entity.Post;
 
-public interface PostRepository extends JpaRepository<Post, Long> {
+public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificationExecutor<Post> {
+
+    Optional<Post> findByProjectSlugAndContentTypeAndStatus(String slug, String contentType, String status);
+    boolean existsByProjectSlugAndIdNot(String slug, Long id);
+    boolean existsByProjectSlug(String slug);
+    long countByContentType(String type);
+    long countByContentTypeAndStatus(String type, String status);
 
     Page<Post> findByAuthor(String author, Pageable pageable);
 

@@ -7,9 +7,9 @@ const logout = async () => {
 </script>
 
 <template>
-  <div class="h-screen bg-gray-100 text-gray-900 overflow-hidden">
+  <div class="min-h-screen bg-gray-100 text-gray-900 md:h-screen md:overflow-hidden">
     <div class="flex h-full">
-      <aside class="flex w-64 shrink-0 flex-col border-r border-gray-200 bg-white sticky top-0 h-screen">
+      <aside class="hidden w-64 shrink-0 flex-col md:flex border-r border-gray-200 bg-white sticky top-0 h-screen">
         <div class="border-b border-gray-200 px-6 py-5">
           <NuxtLink to="/" class="text-xl font-bold text-gray-900 hover:text-blue-600 transition">
             Rainstorm Admin
@@ -35,6 +35,8 @@ const logout = async () => {
           >
             文章管理
           </NuxtLink>
+
+          <NuxtLink to="/dashboard/projects" class="block rounded-xl px-4 py-3 text-sm text-gray-700 hover:bg-gray-100" active-class="bg-gray-900 text-white">项目管理</NuxtLink>
 
           <NuxtLink
             to="/dashboard/comments"
@@ -76,13 +78,16 @@ const logout = async () => {
         </div>
       </aside>
 
-      <div class="min-w-0 flex-1 h-screen overflow-y-auto">
+      <div class="min-w-0 flex-1 md:h-screen md:overflow-y-auto">
+        <nav aria-label="手机后台导航" class="flex gap-2 overflow-x-auto border-b border-gray-200 bg-white px-3 py-2 text-sm md:hidden">
+          <NuxtLink v-for="item in [['/dashboard','总览'],['/dashboard/posts','文章'],['/dashboard/projects','项目'],['/dashboard/comments','评论'],['/','前台']]" :key="item[0]" :to="item[0]!" class="inline-flex min-h-11 shrink-0 items-center rounded-lg px-3">{{ item[1] }}</NuxtLink>
+        </nav>
         <header class="sticky top-0 z-40 border-b border-gray-200 bg-white/90 backdrop-blur">
           <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4">
             <div>
               <h1 class="text-lg font-semibold text-gray-900">
                 {{
-                  $route.path.startsWith('/dashboard/comments')
+                  $route.path.startsWith('/dashboard/projects') ? '项目管理' : $route.path.startsWith('/dashboard/comments')
                     ? '评论管理'
                     : $route.path.startsWith('/dashboard/posts')
                       ? '文章管理'
