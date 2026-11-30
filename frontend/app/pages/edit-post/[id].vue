@@ -542,7 +542,7 @@ watch(
               </div>
 
               <h1 class="mt-4 text-3xl md:text-4xl font-bold text-gray-900">
-                编辑文章
+                {{ isProject ? '编辑项目' : '编辑文章' }}
               </h1>
 
               <p class="mt-3 max-w-2xl text-gray-600 leading-7">
@@ -591,17 +591,17 @@ watch(
 
             <div class="flex flex-wrap gap-3">
               <NuxtLink
-                to="/dashboard/posts"
+                :to="isProject ? '/dashboard/projects' : '/dashboard/posts'"
                 class="rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm text-gray-700 hover:bg-gray-50 transition"
               >
-                返回文章管理
+                {{ isProject ? '返回项目管理' : '返回文章管理' }}
               </NuxtLink>
 
               <NuxtLink
-                :to="`/posts/${route.params.id}`"
+                :to="isProject && status === 'published' ? `/projects/${projectFields.projectSlug}` : `/posts/${route.params.id}`"
                 class="rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm text-gray-700 hover:bg-gray-50 transition"
               >
-                查看文章
+                {{ isProject ? '查看项目' : '查看文章' }}
               </NuxtLink>
             </div>
           </div>

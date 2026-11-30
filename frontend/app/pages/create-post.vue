@@ -325,7 +325,7 @@ const submit = async (status: 'draft' | 'published') => {
         : `发布成功：${data.title}`
 
     if (status === 'draft') {
-      await navigateTo('/my-posts')
+      await navigateTo(isProject.value ? '/dashboard/projects' : '/my-posts')
       return
     }
 
@@ -360,10 +360,10 @@ const submit = async (status: 'draft' | 'published') => {
 
           <div class="flex flex-wrap gap-3">
             <NuxtLink
-              to="/my-posts"
+              :to="isProject ? '/dashboard/projects' : '/my-posts'"
               class="rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm text-gray-700 hover:bg-gray-50 transition"
             >
-              返回我的文章
+              {{ isProject ? '返回项目管理' : '返回我的文章' }}
             </NuxtLink>
           </div>
         </div>
@@ -668,10 +668,10 @@ const submit = async (status: 'draft' | 'published') => {
           </button>
 
           <NuxtLink
-            to="/my-posts"
+            :to="isProject ? '/dashboard/projects' : '/my-posts'"
             class="rounded-lg border border-gray-300 bg-white px-5 py-3 text-sm text-gray-700 hover:bg-gray-50"
           >
-            返回我的文章
+            {{ isProject ? '返回项目管理' : '返回我的文章' }}
           </NuxtLink>
         </div>
       </div>
