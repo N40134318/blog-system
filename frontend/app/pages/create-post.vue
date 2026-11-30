@@ -401,7 +401,7 @@ const submit = async (status: 'draft' | 'published') => {
           />
         </div>
 
-        <div class="grid gap-6 md:grid-cols-2">
+        <div class="grid min-w-0 gap-6 md:grid-cols-2">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-2">文章分类</label>
             <input
@@ -625,8 +625,8 @@ const submit = async (status: 'draft' | 'published') => {
               </div>
             </div>
 
-            <div class="grid gap-6 lg:grid-cols-2 items-stretch">
-              <div class="flex flex-col">
+            <div class="grid min-w-0 gap-6 lg:grid-cols-2 items-stretch">
+              <div class="flex min-w-0 flex-col">
                 <div class="mb-2 text-sm font-medium text-gray-600">编辑区</div>
                 <textarea
                   ref="editorRef"
@@ -637,13 +637,13 @@ const submit = async (status: 'draft' | 'published') => {
                 ></textarea>
               </div>
 
-              <div class="flex flex-col">
+              <div class="flex min-w-0 flex-col">
                 <div class="mb-2 text-sm font-medium text-gray-600">预览区</div>
                 <div
                   ref="previewRef"
-                  class="h-[600px] overflow-y-auto rounded-xl border border-gray-200 bg-white p-4"
+                  class="h-[600px] min-w-0 max-w-full overflow-auto rounded-xl border border-gray-200 bg-white p-4"
                 >
-                  <div class="markdown-body" v-html="previewHtml"></div>
+                  <div class="markdown-body min-w-0 max-w-full" v-html="previewHtml"></div>
                 </div>
               </div>
             </div>

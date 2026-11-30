@@ -48,6 +48,8 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
       await context.addInitScript(() => { localStorage.setItem('accessToken', 'synthetic-browser-token'); localStorage.setItem('role', 'admin'); });
       for (const path of ['/dashboard/projects', '/create-post?type=project', '/edit-post/9001']) {
         await page.goto('http://127.0.0.1:3100' + path); await page.waitForTimeout(600);
+        if (path.includes('edit-post')) await page.waitForSelector('.mermaid svg');
+        await page.screenshot({ path: `artifacts/portfolio-ui/${width}-${path.split('?')[0].replaceAll('/', '-')}.png`, fullPage: true });
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${path} overflows at ${width}`);
         if (path.includes('create-post')) { await page.getByLabel('项目模板', { exact: true }).selectOption('ops-console'); await page.getByLabel('项目地址名称', { exact: true }).waitFor(); assert.equal(await page.getByLabel('项目地址名称', { exact: true }).inputValue(), 'ops-console'); }
         await page.screenshot({ path: `artifacts/portfolio-ui/${width}-${path.split('?')[0].replaceAll('/', '-')}.png`, fullPage: true });
