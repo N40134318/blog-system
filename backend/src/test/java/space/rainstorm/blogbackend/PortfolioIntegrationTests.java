@@ -48,6 +48,11 @@ class PortfolioIntegrationTests {
         assertEquals("article",jdbc.queryForObject("SELECT content_type FROM post",String.class));
         assertEquals(1,request("GET","/api/posts",null,null).at("/data/totalElements").asInt());
     }
+    @Test void oldPublicSigningKeyCannotAuthenticateAsAdmin() throws Exception {
+        var oldKey=io.jsonwebtoken.security.Keys.hmacShaKeyFor("rainstorm-blog-secret-key-123456789012345".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String forged=io.jsonwebtoken.Jwts.builder().subject("test-admin").claim("type","access").expiration(new Date(System.currentTimeMillis()+60000)).signWith(oldKey).compact();
+        assertEquals(401,request("GET","/api/admin/posts",forged,null).get("code").asInt());
+    }
     @Test void onlyAdminCanMaintainProjects() throws Exception {
         assertEquals(403,request("POST","/api/posts",member,project("draft")).get("code").asInt());
         var created=request("POST","/api/posts",admin,project("draft"));

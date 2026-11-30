@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.BLOG_PLAYWRIGHT_PATH || 'playwright');
 const project = { id: 9001, title: '作品集布局测试项目', summary: '用于隔离浏览器验收的虚构项目，不包含真实工程资料。', contentType: 'project', projectSlug: 'layout-test', projectStage: 'active', tags: 'Nuxt,Java,测试', coverImage: null, updatedAt: Date.now(), status: 'published', weight: 0, repoUrl: 'https://github.com/example/repo', demoUrl: null, evidenceUrl: null,
-  content: '## 项目背景\n\n用于检查手机布局。\n\n## 个人贡献\n\n这是测试内容。\n\n| 指标 | 说明 |\n| --- | --- |\n| 延迟 | 示例数据 |\n\n```javascript\nconst longLine = "' + 'x'.repeat(240) + '";\n```\n\n```mermaid\nflowchart LR\n A[客户端] --> B[公开服务]\n```\n\n```mermaid\ninvalid %% fixture\n```' };
+  content: '## 项目背景\n\n用于检查手机布局。\n\n## 个人贡献\n\n这是测试内容。\n\n| 指标 | 说明 |\n| --- | --- |\n| 延迟 | 示例数据 |\n\n```javascript\nconst longLine = "' + 'x'.repeat(240) + '";\n```\n\n```mermaid\nflowchart LR\n A[客户端浏览器] --> B[公开入口服务] --> C[请求处理流程] --> D[持久化存储]\n```\n\n```mermaid\ninvalid %% fixture\n```' };
 const response = data => ({ code: 200, message: 'success', data });
 const fixtureServer = http.createServer((req, res) => {
   res.setHeader('Content-Type', 'application/json');

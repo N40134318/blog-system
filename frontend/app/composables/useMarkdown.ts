@@ -143,7 +143,15 @@ export const renderMermaid = async (root?: HTMLElement) => {
   const mermaid = await mermaidReady
   for (const node of nodes) {
     const original = node.textContent || ''
-    try { await mermaid.run({ nodes: [node] }) }
+    try {
+      await mermaid.run({ nodes: [node] })
+      const svg = node.querySelector('svg')
+      if (svg?.viewBox.baseVal.width) {
+        svg.style.width = `${Math.ceil(svg.viewBox.baseVal.width)}px`
+        svg.style.maxWidth = 'none'
+        svg.style.height = 'auto'
+      }
+    }
     catch { node.className = 'mermaid-fallback'; node.textContent = original }
   }
 }
