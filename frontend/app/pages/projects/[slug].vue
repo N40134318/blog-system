@@ -2,6 +2,7 @@
 import type { ApiResponse } from '~/types/api'
 import { projectStages, type Project } from '~/types/project'
 const route = useRoute()
+definePageMeta({ key: route => route.fullPath })
 const slug = computed(() => String(route.params.slug || ''))
 const { data, error } = await useAsyncData(() => `project-${slug.value}`, () => $fetch<ApiResponse<Project>>(`/api/projects/${encodeURIComponent(slug.value)}`))
 if (error.value || !data.value?.data) throw createError({ statusCode: error.value?.statusCode === 404 ? 404 : 503, statusMessage: error.value?.statusCode === 404 ? '项目不存在或尚未发布' : '项目暂时无法加载' })

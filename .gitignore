@@ -37,6 +37,7 @@ id_ed25519.pub
 uploads/
 data/
 *.sql
+!backend/src/main/resources/db/migration/V*.sql
 *.sql.gz
 *.dump
 *.tar
