@@ -2,15 +2,17 @@
 
 > 工程化个人博客系统（持续迭代中）
 
-一个基于 **Nuxt3 + Spring Boot + MySQL + Redis + Docker**
+一个基于 **Nuxt4 + Spring Boot + MySQL + Redis + Docker**
 的全栈博客系统，支持 Dev / Prod
 环境隔离、自动部署、数据迁移与基础运维能力。
+
+当前在线开发站已于2026-12-01从ubuntu-vm迁入1215U LXC108，域名仍为 https://dev.rainstorm.space/ 。main自动部署现在由GitHub构建，再经VPS中转到108；下方通用Compose命令用于本地开发，不能拿来覆盖108的专用运行配置。详见[108部署说明](docs/deploy-108.md)。
 
 ------------------------------------------------------------------------
 
 ## ✨ 当前能力
 
--   ✅ 前后端分离（Nuxt3 + Spring Boot）
+-   ✅ 前后端分离（Nuxt4 + Spring Boot）
 -   ✅ Docker Compose 一键运行
 -   ✅ Dev / Prod 双环境隔离
 -   ✅ GitHub Actions 自动部署（Dev）
@@ -18,7 +20,7 @@
 -   ✅ MySQL 数据持久化
 -   ✅ 文件上传（uploads 持久化）
 -   ✅ 一键迁移（打包 / 恢复）
--   ✅ 部署冲突保护（Prod 运行时阻止 Dev 覆盖）
+-   ✅ 108开发站应用部署与数据库/上传持久数据分离
 
 ------------------------------------------------------------------------
 
@@ -26,7 +28,7 @@
 
   层         技术
   ---------- -------------------------
-  Frontend   Nuxt3 + Vue3 + PNPM
+  Frontend   Nuxt4 + Vue3 + PNPM
   Backend    Spring Boot
   Database   MySQL 8
   Cache      Redis
@@ -113,9 +115,13 @@ docker compose --env-file deploy/.env.prod -f deploy/compose.prod.yml up -d --bu
 
 -   push 到 `main`
 -   自动触发 `deploy-dev.yml`
--   若 Prod 正在运行 → 自动跳过
+-   GitHub构建两份带提交SHA的镜像，经VPS固定中转部署到108
+-   部署前备份SQL与配置；只更新前后端，检查失败恢复上一版应用配置
+-   数据库不自动回滚；不再登录旧VM执行git reset或Compose down
 
 ### Prod（手动）
+
+历史流程保留，尚未迁入108；不是当前开发站的发布入口。
 
 GitHub Actions 手动执行：
 

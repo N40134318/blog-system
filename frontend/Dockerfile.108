@@ -5,4 +5,5 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
 ENV CI=true
+ENV BLOG_INTERNAL_API_BASE=http://192.168.252.10:8081
 CMD ["pnpm", "exec", "nuxt", "dev", "--host", "192.168.252.10", "--port", "3001"]
