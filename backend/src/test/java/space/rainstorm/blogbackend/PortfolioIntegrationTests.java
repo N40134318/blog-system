@@ -70,10 +70,12 @@ class PortfolioIntegrationTests {
         assertEquals(404,request("GET","/api/projects/portfolio-test",null,null).get("code").asInt());
     }
     @Test void projectsNeverEnterArticleFeedsAndCardsDoNotReturnBody() throws Exception {
-        request("POST","/api/posts",admin,project("published"));
+        long id=request("POST","/api/posts",admin,project("published")).at("/data/id").asLong();
         for(String path:List.of("/api/posts","/api/posts/hot")) assertEquals(0,request("GET",path,null,null).at("/data/totalElements").asInt());
         var card=request("GET","/api/projects",null,null).at("/data/list/0");
         assertEquals("portfolio-test",card.get("projectSlug").asText()); assertFalse(card.has("content"));
+        assertFalse(request("GET","/api/projects/portfolio-test",null,null).get("data").has("author"));
+        assertEquals(404,request("GET","/api/posts/"+id,null,null).get("code").asInt());
     }
     @Test void metadataValidationAndStableUniqueSlugs() throws Exception {
         var invalid=project("draft"); invalid.put("repoUrl","https://192.168.2.1/secret");

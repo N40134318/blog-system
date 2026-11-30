@@ -331,6 +331,7 @@ public class PostController {
         Object cached = cacheService.get(cacheKey);
         if (cached instanceof Post) {
             Post post = (Post) cached;
+            if ("project".equals(post.getContentType()) && !isAdmin(auth)) return new ApiResponse<>(404, "文章不存在", null);
             if ("published".equals(post.getStatus())) {
                 long currentViewCount = increasePostViewCount(post, auth, request);
                 post.setViewCount(currentViewCount);
@@ -345,6 +346,7 @@ public class PostController {
 
         Post post = optionalPost.get();
 
+        if ("project".equals(post.getContentType()) && !isAdmin(auth)) return new ApiResponse<>(404, "文章不存在", null);
         if ("published".equals(post.getStatus())) {
             long currentViewCount = increasePostViewCount(post, auth, request);
             post.setViewCount(currentViewCount);

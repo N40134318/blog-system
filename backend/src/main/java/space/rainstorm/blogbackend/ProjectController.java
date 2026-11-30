@@ -22,6 +22,11 @@ public class ProjectController {
         static Card from(Post p) { return new Card(p.getId(), p.getTitle(), p.getSummary(), p.getTags(),
             p.getCoverImage(), p.getProjectSlug(), p.getProjectStage(), p.getUpdatedAt()); }
     }
+    public record Detail(Long id, String title, String summary, String content, String tags, String coverImage,
+                         String projectSlug, String projectStage, String repoUrl, String demoUrl, String evidenceUrl, Long updatedAt) {
+        static Detail from(Post p) { return new Detail(p.getId(),p.getTitle(),p.getSummary(),p.getContent(),p.getTags(),p.getCoverImage(),
+            p.getProjectSlug(),p.getProjectStage(),p.getRepoUrl(),p.getDemoUrl(),p.getEvidenceUrl(),p.getUpdatedAt()); }
+    }
 
     @GetMapping("/api/projects")
     public ApiResponse<Map<String, Object>> list(@RequestParam(defaultValue="0") int page,
@@ -34,9 +39,9 @@ public class ProjectController {
     }
 
     @GetMapping("/api/projects/{slug}")
-    public ApiResponse<Post> detail(@PathVariable String slug) {
+    public ApiResponse<Detail> detail(@PathVariable String slug) {
         ProjectContent.slug(slug);
-        return ApiResponse.success(posts.findByProjectSlugAndContentTypeAndStatus(slug, "project", "published")
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "项目不存在或尚未发布")));
+        return ApiResponse.success(Detail.from(posts.findByProjectSlugAndContentTypeAndStatus(slug, "project", "published")
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "项目不存在或尚未发布"))));
     }
 }
