@@ -6,13 +6,17 @@ trap 'rm -rf "$work"' EXIT
 printf '%s\n' "$DEPLOY_KEY" > "$work/key"
 ssh-keyscan -p "$VPS_PORT" "$VPS_HOST" 2>/dev/null > "$work/candidates"
 while IFS= read -r line; do
+  case "$line" in ''|\#*) continue ;; esac
   printf '%s\n' "$line" > "$work/one"
   fingerprint=$(ssh-keygen -lf "$work/one" | awk '{print $2}')
   if [ "$fingerprint" = "$VPS_FINGERPRINT" ]; then
     cat "$work/one" >> "$work/known_hosts"
   fi
 done < "$work/candidates"
-test -s "$work/known_hosts"
+if [ ! -s "$work/known_hosts" ]; then
+  echo 'No scanned VPS host key matched the configured fingerprint.' >&2
+  exit 1
+fi
 ssh -i "$work/key" -p "$VPS_PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
   -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" \
   -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
