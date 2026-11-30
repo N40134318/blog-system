@@ -13,6 +13,8 @@ export default defineNuxtConfig({
         }
     },
     routeRules: {
+        '/api/**': { proxy: 'http://192.168.252.10:8081/api/**' },
+        '/uploads/**': { proxy: 'http://192.168.252.10:8081/uploads/**' },
         '/dashboard': { ssr: false },
         '/dashboard/**': { ssr: false },
         '/my-posts': { ssr: false },

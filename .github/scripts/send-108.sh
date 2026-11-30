@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+printf '%s\n' "$DEPLOY_KEY" > "$work/key"
+ssh-keyscan -p "$VPS_PORT" "$VPS_HOST" 2>/dev/null > "$work/candidates"
+while IFS= read -r line; do
+  printf '%s\n' "$line" > "$work/one"
+  fingerprint=$(ssh-keygen -lf "$work/one" | awk '{print $2}')
+  if [ "$fingerprint" = "$VPS_FINGERPRINT" ]; then
+    cat "$work/one" >> "$work/known_hosts"
+  fi
+done < "$work/candidates"
+test -s "$work/known_hosts"
+ssh -i "$work/key" -p "$VPS_PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
+  -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" \
+  -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+  "$VPS_USER@$VPS_HOST" '/usr/local/sbin/blog108-relay deploy' < bundle.tar
