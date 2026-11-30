@@ -7,6 +7,7 @@ const project = { id: 9001, title: '作品集布局测试项目', summary: '用�
   content: '## 项目背景\n\n用于检查手机布局。\n\n## 个人贡献\n\n这是测试内容。\n\n| 指标 | 说明 |\n| --- | --- |\n| 延迟 | 示例数据 |\n\n```javascript\nconst longLine = "' + 'x'.repeat(240) + '";\n```\n\n```mermaid\nflowchart LR\n A[客户端浏览器] --> B[公开入口服务] --> C[请求处理流程] --> D[持久化存储]\n```\n\n```mermaid\ninvalid %% fixture\n```' };
 const response = data => ({ code: 200, message: 'success', data });
 let lastCreatedPost;
+let homeFixtureFailure = false;
 const fixtureServer = http.createServer((req, res) => {
   res.setHeader('Content-Type', 'application/json');
   const path = new URL(req.url, 'http://localhost').pathname;
@@ -24,7 +25,11 @@ const fixtureServer = http.createServer((req, res) => {
   if (path === '/api/auth/me') return res.end(JSON.stringify(response({ username: 'fixture-admin', role: 'admin' })));
   if (path === '/api/posts/9001') return res.end(JSON.stringify(response(project)));
   if (path.endsWith('/comments')) return res.end(JSON.stringify(response([])));
-  if (path === '/api/posts/hot' || path === '/api/posts') return res.end(JSON.stringify(response({ list: [], totalPages: 0, totalElements: 0, size: 6, page: 0 })));
+  if (path === '/api/posts/hot') return res.end(JSON.stringify(response({ list: [], totalPages: 0, totalElements: 0, size: 6, page: 0 })));
+  if (path === '/api/posts') {
+    if (homeFixtureFailure) { res.statusCode = 503; return res.end(JSON.stringify({ code: 503, data: null })); }
+    return res.end(JSON.stringify(response({ list: [{ id: 42, title: '首页服务端输出验收文章', summary: '虚构测试内容', tags: '测试', category: '示例' }], totalPages: 1, totalElements: 1, size: 6, page: 0 })));
+  }
   if (path === '/api/admin/posts') return res.end(JSON.stringify(response({ list: [project], totalPages: 1, totalElements: 1 })));
   res.statusCode = 404; res.end(JSON.stringify({ code: 404, message: 'fixture not found', data: null }));
 });
@@ -37,6 +42,12 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     for (let i = 0; i < 60; i++) { try { if ((await fetch('http://127.0.0.1:3100/projects')).ok) break; } catch {} await wait(500); }
     const html = await (await fetch('http://127.0.0.1:3100/projects/layout-test')).text();
     assert(html.includes('用于检查手机布局'), 'Project body must be in SSR HTML');
+    const homeHtml = await (await fetch('http://127.0.0.1:3100/')).text();
+    assert(homeHtml.includes('首页服务端输出验收文章'), 'Home articles must be visible in SSR HTML without client JavaScript');
+    homeFixtureFailure = true;
+    const failedHomeHtml = await (await fetch('http://127.0.0.1:3100/')).text();
+    assert(failedHomeHtml.includes('文章加载失败'), 'Home must show a load error instead of an empty article list');
+    homeFixtureFailure = false;
     fs.mkdirSync('artifacts/portfolio-ui', { recursive: true });
     browser = await chromium.launch({ headless: true });
     const errors = [];

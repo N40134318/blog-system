@@ -1,5 +1,4 @@
 <script setup lang="ts">
-const api = useApi()
 const auth = useAuth()
 
 type PostItem = {
@@ -24,15 +23,25 @@ type PostListResponse = {
   size: number
 }
 
-const latestPosts = ref<PostItem[]>([])
-const hotPosts = ref<PostItem[]>([])
-const loading = ref(true)
-const totalPosts = ref(0)
-
-onMounted(async () => {
-  auth.loadTokens()
-  await Promise.all([loadLatestPosts(), loadHotPosts()])
+const fetchPublicList = async (url: string) => {
+  const result = await $fetch<{ code: number; data: PostListResponse }>(url, { timeout: 12000 })
+  if (result.code !== 200 || !Array.isArray(result.data?.list)) throw new Error('文章数据暂时无法加载')
+  return result.data
+}
+const { data: homeContent, status: homeStatus, refresh: refreshHome } = await useAsyncData('home-public-posts', async () => {
+  const [latest, hot] = await Promise.allSettled([
+    fetchPublicList('/api/posts?page=0&size=6&keyword=&sort=latest'),
+    fetchPublicList('/api/posts/hot?size=6')
+  ])
+  return { latest: latest.status === 'fulfilled' ? latest.value : null,
+    hot: hot.status === 'fulfilled' ? hot.value.list : [], hotFailed: hot.status === 'rejected' }
 })
+const latestPosts = computed(() => homeContent.value?.latest?.list || [])
+const hotPosts = computed(() => homeContent.value?.hot || [])
+const loading = computed(() => homeStatus.value === 'pending')
+const totalPosts = computed(() => homeContent.value?.latest?.totalElements || 0)
+const latestFailed = computed(() => !loading.value && !homeContent.value?.latest)
+onMounted(() => auth.loadTokens())
 
 const isLoggedIn = computed(() => !!auth.accessToken.value)
 const isAdmin = computed(() => auth.role.value === 'admin')
@@ -47,28 +56,6 @@ const splitTags = (raw: string | null | undefined) => {
 const formatTime = (timestamp: number | null | undefined) => {
   if (!timestamp) return '最近更新'
   return new Date(timestamp).toLocaleDateString()
-}
-
-const loadLatestPosts = async () => {
-  try {
-    const data = await api<PostListResponse>('/api/posts?page=0&size=6&keyword=&sort=latest')
-    latestPosts.value = data.list || []
-    totalPosts.value = data.totalElements || 0
-  } catch (error) {
-    latestPosts.value = []
-    totalPosts.value = 0
-  }
-}
-
-const loadHotPosts = async () => {
-  try {
-    const data = await api<PostListResponse>('/api/posts/hot?size=6')
-    hotPosts.value = data.list || []
-  } catch (error) {
-    hotPosts.value = []
-  } finally {
-    loading.value = false
-  }
 }
 
 const categoryList = computed(() => {
@@ -245,7 +232,11 @@ const secondaryCta = computed(() => {
         加载中...
       </div>
 
-      <EmptyState
+        <div v-else-if="latestFailed" role="alert" class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-900">
+          <p>文章加载失败，请稍后重试。已有内容没有被删除。</p>
+          <button type="button" class="portfolio-button mt-3" @click="refreshHome()">重新加载</button>
+        </div>
+        <EmptyState
         v-else-if="latestPosts.length === 0"
         title="还没有文章"
         description="当前还没有最新文章内容，去发布第一篇文章吧。"
@@ -341,7 +332,7 @@ const secondaryCta = computed(() => {
       </div>
 
       <div v-if="!loading && hotPosts.length === 0" class="text-gray-500">
-        暂无热门文章
+          {{ homeContent?.hotFailed ? '热门文章暂时无法加载，请稍后重试。' : '暂无热门文章' }}
       </div>
 
       <div v-else class="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
