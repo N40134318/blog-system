@@ -4,6 +4,8 @@
 
 ## 发布
 
+自动发布只匹配前后端业务代码、部署工作流和实际传输脚本的变更；纯文档及独立检查脚本变更不会触发应用更新。手工运行`Deploy Dev`仍可完整发布，运行前应确认所选提交。
+
 推送main或手工运行Actions的`Deploy Dev`。GitHub负责构建`frontend/Dockerfile.108`与`backend/Dockerfile.108`并发布到GHCR，前后端分别使用GitHub Actions构建缓存。常规发布由108下载缺少的镜像层；前端改为构建后的Node服务，运行镜像只带`.output`，后端预先编译后用Java21 JRE启动jar。运行配置不得覆盖前端镜像声明的启动命令为`nuxt dev`。
 
 前端专用镜像设置`BLOG_INTERNAL_API_BASE`，把同源`/api/**`和`/uploads/**`代理到108后端；常规本地开发没有该变量时保持原行为。
