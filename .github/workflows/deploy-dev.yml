@@ -4,6 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - '.github/workflows/deploy-dev.yml'
+      - '.github/scripts/send-108.sh'
 
 permissions:
   contents: read

@@ -55,7 +55,9 @@ const splitTags = (raw: string | null | undefined) => {
 
 const formatTime = (timestamp: number | null | undefined) => {
   if (!timestamp) return '最近更新'
-  return new Date(timestamp).toLocaleDateString()
+  return new Date(timestamp).toLocaleDateString('zh-CN', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+  })
 }
 
 const categoryList = computed(() => {
